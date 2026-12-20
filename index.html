@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting-to-Action Converter — Live Demo</title>
+<meta name="description" content="Transcript in, follow-up done. A demo of turning a messy client call into decisions, action items, and a ready-to-review follow-up email. Sample data only.">
+<style>
+
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#1c2128; --ink2:#4a5360; --ink3:#6b7482;
+  --line:#dfe3e8; --line2:#eceff2; --accent:#1f5fd6; --accent-d:#174aa8; --accent-bg:#e9f0fc;
+  --good:#2f7d4f; --warn:#a8741a; --bad:#a73a3a;
+  --shadow:0 1px 2px rgba(20,28,40,.05),0 4px 14px rgba(20,28,40,.05);
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{line-height:1.2;margin:0}
+p{margin:0}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* header */
+.top{background:#fff;border-bottom:1px solid var(--line)}
+.top .wrap{padding-top:40px;padding-bottom:28px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line);background:var(--bg);color:var(--ink2);padding:3px 8px;border-radius:999px}
+.badge.blue{background:var(--accent-bg);border-color:#c5d7f6;color:var(--accent-d)}
+h1{font-size:clamp(28px,4.4vw,44px);letter-spacing:-.02em;margin:14px 0 12px;font-weight:700}
+.pitch{font-size:clamp(16px,2vw,19px);color:var(--ink2);max-width:760px}
+.pitch strong{color:var(--ink)}
+.steps{list-style:none;display:flex;gap:0;margin:28px 0 0;padding:0;flex-wrap:wrap}
+.steps li{flex:1 1 150px;display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--line);color:var(--ink3);font-size:14px;font-weight:600;transition:.3s}
+.steps li .n{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:12px;flex:none;background:#fff}
+.steps li.current{color:var(--ink);border-top-color:var(--ink3)}
+.steps li.done{color:var(--accent-d);border-top-color:var(--accent)}
+.steps li.done .n{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* sticky account bar */
+.acct{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);box-shadow:var(--shadow)}
+.acct[hidden]{display:none}
+.acct .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px;font-size:14px;flex-wrap:wrap}
+.acct b{font-size:15px}
+.acct .sep{width:1px;height:18px;background:var(--line)}
+.score-pill{background:var(--ink);color:#fff;border-radius:999px;padding:2px 12px;font-weight:700;font-size:14px}
+.acct .muted{color:var(--ink3)}
+.acct .right{margin-left:auto}
+
+/* sections */
+main{padding-bottom:20px}
+main>.wrap{display:flex;flex-direction:column;gap:14px;padding-top:36px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);transition:border-color .2s,background .3s}
+.panel.open{border-color:#b9c9ea}
+.ph{margin:0;font-size:inherit}
+.phb{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:16px;padding:18px 22px;cursor:pointer;border-radius:14px}
+.phb:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.pnum{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--ink3);flex:none;background:#fff}
+.ptitle{font-size:clamp(18px,2.4vw,24px);font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.pstat{margin-left:auto;font-size:13px;color:var(--ink3);text-align:right}
+.chev{width:9px;height:9px;border-right:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:rotate(45deg);transition:transform .25s;flex:none;margin:0 4px 4px}
+.panel.open .chev{transform:rotate(-135deg);margin:4px 4px 0}
+.panel.open .pnum{border-color:var(--accent);color:var(--accent-d)}
+.panel.complete .pnum{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel.complete .pnum span{display:none}
+.panel.complete .pnum::after{content:"\2713"}
+.panel.locked{background:#f8f9fa;box-shadow:none}
+.panel.locked .phb{cursor:not-allowed}
+.panel.locked .ptitle,.panel.locked .pnum{color:var(--ink3)}
+.panel.locked .chev{display:none}
+.panel.dark.open{background:var(--ink);border-color:var(--ink)}
+.panel.dark.open .ptitle{color:#fff}
+.panel.dark.open .pstat{color:#b9c0cb}
+.panel.dark.open .chev{border-color:#b9c0cb}
+.panel.dark.open .pnum{background:transparent;border-color:#9db9ee;color:#9db9ee}
+.pbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s ease}
+.panel.open .pbody{grid-template-rows:1fr}
+.pinner{overflow:hidden;min-height:0;visibility:hidden;transition:visibility 0s .4s}
+.panel.open .pinner{visibility:visible;transition-delay:0s}
+.pin{padding:6px 22px 26px}
+.next[hidden]{display:none}
+.loading .pin>*:not(.loader){display:none}
+.loader{padding:8px 0 4px}
+.loader .lh{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink2);margin-bottom:18px}
+.sk{height:14px;border-radius:7px;margin-bottom:12px;background:linear-gradient(90deg,#e8ebf0 25%,#f4f5f7 50%,#e8ebf0 75%);background-size:200% 100%;animation:shim 1.2s linear infinite}
+.sk.s2{width:82%}.sk.s3{width:58%}.sk.tall{height:120px;border-radius:10px}
+@keyframes shim{to{background-position:-200% 0}}
+.rail{position:fixed;right:14px;top:50%;transform:translateY(-50%);height:min(60vh,460px);width:22px;z-index:30}
+.rail .track{position:absolute;top:0;bottom:0;left:50%;width:8px;margin-left:-4px;border-radius:999px;background:#d5def0;overflow:hidden}
+.rail .fill{position:absolute;top:0;left:0;right:0;height:0;border-radius:999px;background:var(--accent);transition:height .35s ease}
+.rail .dot{all:unset;box-sizing:border-box;position:absolute;left:50%;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #aebddb;transform:translate(-50%,-50%);cursor:pointer}
+.rail .dot.done{background:var(--accent);border-color:var(--accent)}
+.rail .dot.cur{border-color:var(--accent);box-shadow:0 0 0 4px rgba(31,95,214,.2)}
+.rail .dot.lock{cursor:not-allowed;opacity:.65}
+.rail .dot:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.rail .dot::after{content:attr(data-label);position:absolute;right:24px;top:50%;transform:translateY(-50%);white-space:nowrap;background:var(--ink);color:#fff;font-size:12px;padding:3px 9px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .15s}
+.rail .dot:hover::after,.rail .dot:focus-visible::after{opacity:1}
+@media(max-width:1240px){.wrap{padding-right:48px}}
+.beat-h{display:flex;gap:16px;align-items:baseline;margin-bottom:22px;flex-wrap:wrap}
+.beat-n{font-size:12px;font-weight:700;color:var(--accent-d);letter-spacing:.08em;text-transform:uppercase}
+h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.01em}
+.beat-sub{color:var(--ink2);width:100%;max-width:720px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:24px}
+.card h3{font-size:18px;margin-bottom:6px}
+.card .lede{color:var(--ink2);font-size:14.5px;margin-bottom:16px}
+.btn{font:inherit;font-weight:600;font-size:15px;padding:11px 18px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;transition:.15s}
+.btn:hover:not(:disabled){background:var(--accent-d)}
+.btn:disabled{cursor:not-allowed}
+.btn.ghost{background:#fff;color:var(--accent-d)}
+.btn.ghost:hover:not(:disabled){background:var(--accent-bg)}
+.btn.locked{background:var(--bg);border-color:var(--line);color:var(--ink3)}
+.btn.done{background:#fff;color:var(--ink2);border-color:var(--line)}
+.btn.done::before{content:"\2713\00a0"}
+.status{margin-top:14px;font-size:14px;color:var(--ink2);display:flex;gap:10px;align-items:center}
+.status[hidden]{display:none}
+.spin{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.out{margin-top:20px;border-top:1px solid var(--line2);padding-top:18px}
+.out[hidden]{display:none}
+.reveal>*{opacity:0;transform:translateY(6px);animation:rise .45s forwards}
+.reveal>*:nth-child(1){animation-delay:.05s}.reveal>*:nth-child(2){animation-delay:.2s}.reveal>*:nth-child(3){animation-delay:.35s}.reveal>*:nth-child(4){animation-delay:.5s}.reveal>*:nth-child(5){animation-delay:.65s}.reveal>*:nth-child(6){animation-delay:.8s}
+@keyframes rise{to{opacity:1;transform:none}}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;font-size:14px;margin-bottom:16px}
+.kv dt{color:var(--ink3)}.kv dd{margin:0}
+.out h4{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink3);margin:0 0 8px}
+.out ul{margin:0 0 16px;padding-left:18px;font-size:14.5px}
+.out li{margin-bottom:5px}
+.out .blk{margin-bottom:16px}
+.tag{font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;margin-right:6px;background:var(--bg);color:var(--ink2);border:1px solid var(--line)}
+.tag.up{color:var(--good)}.tag.dn{color:var(--bad)}.tag.nt{color:var(--ink2)}
+
+/* how */
+.flow{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin-bottom:22px}
+.node{flex:1 1 170px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:14px;position:relative}
+.node b{display:block;font-size:13px;margin-bottom:3px}
+.node span{color:var(--ink2);font-size:13px}
+.node.hl{border-color:var(--accent);background:var(--accent-bg)}
+.node:not(:last-child)::after{content:"\2192";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--ink3);z-index:2;background:var(--bg);width:16px;text-align:center;font-size:14px}
+@media(max-width:700px){.node::after{display:none}}
+.note{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 24px}
+.note p{font-size:15px;color:var(--ink2);margin-bottom:12px}
+.note p:last-child{margin-bottom:0}
+.links{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px;font-size:14px}
+.links span,.links a{color:var(--accent-d);font-weight:600}
+.links span{border-bottom:1px dashed var(--accent)}
+.links a{text-decoration:none;border-bottom:1px solid var(--accent)}
+footer{margin-top:56px;border-top:1px solid var(--line);background:#fff;padding:26px 0 40px;font-size:13px;color:var(--ink3)}
+
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal>*{opacity:1;transform:none}html{scroll-behavior:auto}}
+
+
+/* demo 3 */
+main>.wrap{padding-top:28px}
+.top .wrap{padding-bottom:26px}
+.meta-line{margin-top:20px;display:flex;gap:10px 22px;flex-wrap:wrap;font-size:14px;color:var(--ink2);border-top:1px solid var(--line2);padding-top:14px}
+.meta-line b{color:var(--ink)}
+.cols{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.tx{border:1px solid var(--line);border-radius:10px;background:#fafbfc;max-height:460px;overflow:auto}
+.tl{display:grid;grid-template-columns:38px 70px 1fr;gap:0 10px;padding:7px 14px;font-size:14px;border-bottom:1px solid var(--line2)}
+.tl:last-child{border-bottom:0}
+.tl .n{color:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums;padding-top:2px}
+.tl .s{font-weight:700;font-size:13px}
+.tl .s.csm{color:var(--accent-d)}
+.panel2-strip{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:14px;color:var(--ink2)}
+.panel2-strip b{color:var(--ink)}
+.panel2-strip .arrow{color:var(--accent);font-weight:700}
+.blocks>*{opacity:0}
+.blocks.go>*{animation:rise .5s forwards;animation-delay:calc(var(--i)*.45s)}
+.blk2{border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:16px;background:#fff}
+.blk2 h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent-d);margin-bottom:10px}
+.blk2 p.sum{font-size:15.5px;color:var(--ink)}
+.blk2 ul{margin:0;padding-left:0;list-style:none}
+.blk2 li.it{padding:9px 0;border-top:1px solid var(--line2);font-size:14.5px}
+.blk2 li.it:first-child{border-top:0}
+.src{font:inherit;font-size:11.5px;font-weight:700;color:var(--accent-d);background:var(--accent-bg);border:1px solid #c5d7f6;border-radius:5px;padding:1px 7px;margin-left:6px;cursor:pointer;vertical-align:1px}
+.src:hover,.src[aria-expanded="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.srcq{margin:7px 0 2px;padding:8px 12px;font-size:13px;color:var(--ink2);background:var(--bg);border-left:3px solid var(--accent);border-radius:4px}
+.srcq[hidden]{display:none}
+.tbl{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+.tbl tr[hidden]{display:none!important}
+.tbl th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink3);padding:8px 8px;border-bottom:2px solid var(--ink)}
+.tbl td{padding:8px 6px;border-bottom:1px solid var(--line2);vertical-align:top}
+.tbl input,.tbl textarea,.mail input,.mail textarea,.paste textarea{font:inherit;font-size:14px;color:var(--ink);width:100%;border:1px solid transparent;border-radius:6px;padding:6px 8px;background:transparent;resize:vertical}
+.tbl input:hover,.tbl textarea:hover{border-color:var(--line)}
+.tbl input:focus,.tbl textarea:focus,.mail input:focus,.mail textarea:focus,.paste textarea:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(31,95,214,.15)}
+.tbl .srccell{line-height:2}
+.tbl tr.srcrow td{padding:0 6px 8px}
+.tbl tr.srcrow .srcq{margin:0}
+@media(max-width:760px){.tbl thead{display:none}.tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}.tbl td::before{content:attr(data-l);display:block;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink3);font-weight:700}}
+.cap{font-size:12.5px;color:var(--ink3);margin-top:10px}
+.risk{display:flex;gap:10px;align-items:flex-start}
+.risk .tagx{flex:none;font-size:11px;font-weight:700;border-radius:4px;padding:2px 7px;border:1px solid;margin-top:2px}
+.tagx.r{color:#8e3030;background:#f8ebeb;border-color:#e3c0c0}
+.tagx.q{color:#855a10;background:#faf3e3;border-color:#ebd9aa}
+.mail{border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:var(--shadow);overflow:hidden;max-width:820px}
+.mhead{background:#f6f7f9;border-bottom:1px solid var(--line);padding:6px 16px}
+.mrow{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:8px;border-bottom:1px solid var(--line2);font-size:14px}
+.mrow:last-child{border-bottom:0}
+.mrow label,.mrow .k{color:var(--ink3);font-size:13px}
+.mrow input{font-weight:600}
+.mrow .v{padding:6px 8px}
+.mail textarea{display:block;border:0;border-radius:0;padding:18px 20px;font-size:15px;line-height:1.6;min-height:640px}
+.mail textarea:focus{box-shadow:none;background:#fcfdff}
+.hitl{max-width:820px;margin-top:16px;background:var(--accent-bg);border:1px solid #c5d7f6;border-radius:10px;padding:14px 18px;font-size:14.5px;color:#1c2d4d;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.hitl p{flex:1 1 300px}
+.paste{margin-top:6px}
+.paste label{font-weight:600;font-size:14.5px;display:block;margin-bottom:6px}
+.paste textarea{border:1px solid var(--line);background:#fff;min-height:130px}
+.paste .help2{font-size:12.5px;color:var(--ink3);margin:6px 0 10px}
+.simple-out{margin-top:16px;border-top:1px solid var(--line2);padding-top:14px;font-size:14px}
+.simple-out[hidden]{display:none}
+.simple-out .warn{background:#faf3e3;border:1px solid #ebd9aa;border-radius:8px;padding:9px 12px;color:#6b4a0c;font-size:13px;margin-bottom:12px}
+.simple-out table{width:100%;border-collapse:collapse;font-size:13.5px}
+.simple-out th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink3);padding:6px;border-bottom:2px solid var(--ink)}
+.simple-out td{padding:6px;border-bottom:1px solid var(--line2);vertical-align:top}
+.suite{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}
+.suite a,.suite span{font-size:13px;color:var(--accent-d);font-weight:600}
+.suite span{border-bottom:1px dashed var(--accent)}
+.suite a{text-decoration:none;border-bottom:1px solid var(--accent)}
+.divider{height:1px;background:var(--line2);margin:18px 0}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="eyebrow"><span>Customer Success &middot; Follow-through</span><span class="badge">Sample data</span></div>
+    <h1>Meeting-to-Action Converter</h1>
+    <p class="pitch">The call ends. The work doesn't have to start there &mdash; <strong>transcript in, follow-up done.</strong></p>
+    <div class="meta-line"><span><b>Sample call:</b> Meridian Retail Group check-in</span><span><b>Call date:</b> Tuesday, Dec 8, 2026</span><span><b>On the call:</b> Dana Whitfield, VP of Store Operations, and the CSM</span></div>
+  </div>
+</header>
+
+<nav class="rail" id="rail" aria-label="Progress through the demo"><div class="track"><div class="fill" id="fill"></div></div></nav>
+
+<main>
+<div class="wrap">
+
+  <!-- STEP 1 -->
+  <section class="beat" id="beat1">
+    <h2>The transcript</h2>
+    <div class="cols">
+      <div>
+        <p class="beat-sub" style="margin-bottom:12px;color:var(--ink2);font-size:14.5px">Read it the way a CSM would hear it: small talk, passing dates, a casual commitment, a skeptic, and a question nobody answered. Everything the converter produces can be checked against these lines.</p>
+        <div class="tx" id="tx" tabindex="0" role="region" aria-label="Sample call transcript"></div>
+      </div>
+      <div>
+        <div class="card">
+          <h3>Run the converter</h3>
+          <p class="lede">Turns the sample transcript into a structured record and a drafted follow-up.</p>
+          <button class="btn" id="btnRun" type="button">Run the converter</button>
+          <div class="status" id="stRun" hidden role="status"><span class="spin"></span><span class="msg"></span></div>
+        </div>
+        <div class="card paste" style="margin-top:16px">
+          <label for="pasteIn">Try your own text</label>
+          <textarea id="pasteIn" placeholder="Paste a transcript, one line per turn, like:&#10;Alex: I'll send the proposal by Friday.&#10;Sam: Great, let's meet on the 20th."></textarea>
+          <p class="help2">Paste your own transcript. Simplified, in-browser extraction only.</p>
+          <button class="btn ghost" id="btnPaste" type="button">Extract action candidates</button>
+          <div class="simple-out" id="simpleOut" hidden aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="beat" id="beat2">
+    <h2>The structured record</h2>
+    <div class="panel2-strip"><span><b>Before:</b> 31 lines of messy conversation</span><span class="arrow" aria-hidden="true">&rarr;</span><span><b>After:</b> a summary, decisions, owned action items, and flagged risks</span></div>
+    <div class="blocks" id="blocks">
+      <section class="blk2" style="--i:0"><h3>1. Call summary</h3><p class="sum" id="sum"></p></section>
+      <section class="blk2" style="--i:1"><h3>2. Decisions</h3><ul id="decs"></ul></section>
+      <section class="blk2" style="--i:2"><h3>3. Action items</h3>
+        <table class="tbl" id="acts"><thead><tr><th style="width:38%">Item</th><th style="width:14%">Owner</th><th style="width:24%">Due date</th><th style="width:24%">Source</th></tr></thead><tbody></tbody></table>
+        <p class="cap">Relative dates are resolved against the call date, <b>Tuesday, Dec 8, 2026</b>. Every field is editable. Click a source tag to see the transcript line it came from.</p></section>
+      <section class="blk2" style="--i:3"><h3>4. Risks &amp; open questions</h3><ul id="risks"></ul></section>
+    </div>
+    <div class="next"><button class="btn" id="go2" type="button">Continue to the follow-up email</button><span class="help">Check the record against the transcript first. Nothing moves on without your review.</span></div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="beat" id="beat3">
+    <h2>The follow-up email</h2>
+    <p class="beat-sub" style="margin-bottom:16px;color:var(--ink2)">Drafted as the CSM to Dana, using only what is in the record above.</p>
+    <div class="mail" id="mail">
+      <div class="mhead">
+        <div class="mrow"><span class="k">From</span><span class="v">[CSM name], Customer Success</span></div>
+        <div class="mrow"><span class="k">To</span><span class="v">Dana Whitfield, VP of Store Operations, Meridian Retail Group</span></div>
+        <div class="mrow"><label for="subj">Subject</label><input id="subj" type="text"></div>
+      </div>
+      <label class="sr" for="body">Email body</label>
+      <textarea id="body" rows="24"></textarea>
+    </div>
+    <div class="hitl"><p><b>Nothing sends itself.</b> The CSM reviews and edits before anything leaves. The action items above are editable too.</p><button class="btn" id="btnCopy" type="button">Copy email</button></div>
+    <div class="next"><button class="btn" id="go3" type="button">Continue to how this runs in production</button></div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="beat" id="beat4">
+    <h2>How this runs in production</h2>
+    <p class="beat-sub">The sample path shows the full production-quality output. In production, a model does the extraction.</p>
+    <div class="flow">
+      <div class="node"><b>Transcript source</b><span>Call recording or notes</span></div>
+      <div class="node hl"><b>Extraction agent</b><span>Summary, decisions, owners, dates, risks</span></div>
+      <div class="node"><b>Structured record</b><span>Saved to the CRM and task list</span></div>
+      <div class="node"><b>Drafted follow-up</b><span>Written from the record only</span></div>
+      <div class="node hl"><b>Human review</b><span>A hard gate before anything sends</span></div>
+      <div class="node"><b>Send + tasks created</b><span>Owners and due dates assigned</span></div>
+    </div>
+    <div class="note">
+      <p><b>Design principle:</b> every decision and action item traces to a transcript line. If the extraction cannot point at the line, it does not make the record.</p>
+      <p><b>Transparency:</b> this demo was designed by Jermaine Frazier-Collins and built with Claude. The sample run uses hard-coded, fictional output that was written to match the transcript line for line. The paste box runs a deliberately simple in-browser extraction, not a model.</p>
+      <div class="suite" aria-label="Demo suite">
+        <a href="https://jermainebuilds.github.io/account-intelligence-layer/" target="_blank" rel="noopener noreferrer">Demo 1: Account Intelligence Layer</a>
+        <a href="https://jermainebuilds.github.io/book-prioritization-simulator/" target="_blank" rel="noopener noreferrer">Demo 2: Book Prioritization Simulator</a>
+        <span>[Demo 4: Evals Playground]</span>
+        <a href="https://github.com/jermainebuilds" target="_blank" rel="noopener noreferrer">GitHub profile</a>
+      </div>
+    </div>
+  </section>
+
+</div>
+</main>
+<footer><div class="wrap">Meeting-to-Action Converter &middot; Demo 3 of 4 &middot; All people, companies, and figures are fictional sample data. Designed by Jermaine Frazier-Collins; built with Claude.</div></footer>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){return document.getElementById(id)};
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var STEP_MS = reduce ? 150 : 750;
+  function esc(s){return String(s).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+  /* ---------- sample data (all fictional) ---------- */
+  var T = [
+    ['CSM','Hi Dana, thanks for making time. How’s the week treating you?'],
+    ['Dana','Hectic, honestly. Two store openings in the Southeast still on the calendar, so, you know. Anyway.'],
+    ['CSM','Understood, I’ll keep this tight. I wanted to follow up on the QBR and talk through next steps.'],
+    ['Dana','Right. So I went through the deck. The Northeast and Midwest numbers, those I can take upstairs. The rest, uh, not so much.'],
+    ['CSM','That’s fair. The other three regions are sitting somewhere between 40 and 55 percent of seats active.'],
+    ['Dana','Yeah. Which is why I keep coming back to the scheduling piece. If it really cuts the hours managers burn on building schedules, I want to see it somewhere other than the two good regions.'],
+    ['CSM','Shift Forecasting is the one. My suggestion was a small pilot rather than a full rollout.'],
+    ['Dana','Okay, let’s do that. Pilot it in two regions. Southeast and Southwest, since that’s where the openings are.'],
+    ['CSM','Great, Southeast and Southwest. Thirty days to start, and then we look at overtime and labor hours together.'],
+    ['Dana','Thirty days works. We’d need training before anyone touches it though. Let’s lock the training for the 14th.'],
+    ['CSM','The 14th, got it. I’ll bring our onboarding lead. Do you want managers from both regions in one session?'],
+    ['Dana','One session, yes. Virtual. Mornings, stores get slammed after noon.'],
+    ['CSM','Perfect. Morning session on the 14th, both regions, virtual.'],
+    ['Dana','Oh, and for my leadership meeting I need the adoption by region. Like the deck, but with the actual seat counts.'],
+    ['CSM','Sure. I’ll send the regional breakdown by Friday.'],
+    ['Dana','Thanks. Honestly the leadership team is the harder audience. The new COO wants everything on one page.'],
+    ['CSM','Would a one-page summary help? I can fold that in with the breakdown.'],
+    ['Dana','That would be great, actually.'],
+    ['CSM','One thing I want to ask about. How is Marcus feeling about all this?'],
+    ['Dana','Not great. Marcus runs the Southwest and he’s skeptical. He thinks the last scheduling tool made his managers’ lives harder, and he doesn’t want another thing on their plate before the openings.'],
+    ['CSM','That makes sense. Would it help if I talked with him directly?'],
+    ['Dana','Maybe. Let me feel it out first and I’ll let you know. Don’t reach out to him yet.'],
+    ['CSM','Understood. I’ll hold off until you say.'],
+    ['Dana','Oh, one more thing. Our IT team keeps asking about single sign-on for the platform. Any idea when that’s coming?'],
+    ['CSM','Hm, good question. Honestly I’d have to…'],
+    ['Dana','Sorry, I’m going to have to jump, I’ve got a 3:30. Mostly just wanted to flag that.'],
+    ['CSM','No problem. Before you go, can we get time on the calendar to review the pilot results?'],
+    ['Dana','Mid-January, probably. Once we have a couple of weeks of data.'],
+    ['CSM','I’ll propose a few times the week of January 18th.'],
+    ['Dana','Sounds good. Thanks for following up.'],
+    ['CSM','Thanks, Dana. Talk soon.']
+  ];
+  var SUMMARY = 'Dana Whitfield and the CSM agreed to pilot Shift Forecasting for 30 days in the Southeast and Southwest instead of a full rollout, with one virtual morning training session for both regions on Monday, Dec 14. The CSM will send a regional adoption breakdown with seat counts, plus a one-page summary for the new COO, by Friday, Dec 11. Dana says the Southwest regional manager is skeptical, so outreach to him is on hold until she gives the word. Her IT team’s single sign-on question went unanswered, and a pilot-results review is targeted for the week of Jan 18.';
+  var DECISIONS = [
+    {t:'Pilot Shift Forecasting in two regions, Southeast and Southwest, instead of a full rollout.', src:[7,8,9]},
+    {t:'Run the pilot for 30 days, then review overtime and labor hours together.', src:[9,10]},
+    {t:'Hold one virtual morning training session for managers from both regions on the 14th.', src:[10,11,12,13]},
+    {t:'Send adoption by region with actual seat counts for Dana’s leadership meeting, with a one-page summary folded in.', src:[14,15,16,17,18]},
+    {t:'Do not contact Marcus (Southwest) until Dana says so.', src:[22,23]},
+    {t:'Review pilot results in mid-January, once there are a couple of weeks of data.', src:[27,28]}
+  ];
+  var ACTIONS = [
+    {item:'Run the 30-day Shift Forecasting pilot in the Southeast and Southwest', owner:'Dana and CSM', due:'After training on Mon, Dec 14, 2026; 30-day window', src:[8,9,10]},
+    {item:'Hold the virtual morning training for managers from both regions, with the onboarding lead', owner:'CSM', due:'Mon, Dec 14, 2026 (morning)', src:[10,11,13]},
+    {item:'Send the regional adoption breakdown with seat counts', owner:'CSM', due:'Fri, Dec 11, 2026', src:[14,15]},
+    {item:'Include a one-page summary for the COO with the breakdown', owner:'CSM', due:'Fri, Dec 11, 2026 (with the breakdown)', src:[16,17,18]},
+    {item:'Feel out Marcus on the pilot and tell the CSM how it goes', owner:'Dana', due:'No date given', src:[22]},
+    {item:'Hold off contacting Marcus until Dana gives the go-ahead', owner:'CSM', due:'Until Dana says', src:[22,23]},
+    {item:'Propose times to review pilot results', owner:'CSM', due:'Meeting targeted for the week of Mon, Jan 18, 2027', src:[27,28,29]}
+  ];
+  var RISKS = [
+    {k:'r', t:'<b>Skeptical regional manager.</b> Marcus, who runs the Southwest, thinks the last scheduling tool made managers’ lives harder and does not want another thing before the openings. Dana is sounding him out first.', src:[20,22]},
+    {k:'r', t:'<b>Weak numbers outside two regions.</b> Dana can only take the Northeast and Midwest results upstairs; the other regions are 40 to 55 percent of seats active.', src:[4,5]},
+    {k:'q', t:'<b>Unanswered: single sign-on timeline.</b> Dana’s IT team keeps asking when it is coming. The CSM started to answer, Dana had to leave, and no answer was given.', src:[24,25,26]},
+    {k:'q', t:'<b>Not discussed:</b> an exact pilot start date and how success will be measured beyond “overtime and labor hours.”', src:[9,10]}
+  ];
+  var SUBJECT = 'Follow-up: Shift Forecasting pilot, Dec 14 training, and next steps';
+  var EMAIL = [
+    'Hi Dana,','',
+    'Thanks for the time today. Here is a quick recap of where we landed.','',
+    'What we decided',
+    '- Pilot Shift Forecasting for 30 days in the Southeast and Southwest, rather than a full rollout. We will review overtime and labor hours together afterward.',
+    '- One virtual morning training session on Monday, Dec 14, for managers from both regions. I will bring our onboarding lead.',
+    '- I will hold off on reaching out to Marcus until you have had a chance to feel out the Southwest team’s concerns.','',
+    'Next steps',
+    '- Me: send the regional adoption breakdown with seat counts, plus a one-page summary for your leadership team, by Friday, Dec 11.',
+    '- Me: bring our onboarding lead to the Dec 14 session.',
+    '- You: let me know how the conversation with Marcus goes, and whether you would like me to join.',
+    '- Me: send a few times for a pilot-results review in the week of January 18.','',
+    'One item is still open: your IT team’s question about single sign-on timing. We ran out of time before I could answer, and I would rather get you a clear answer than a guess.','',
+    'Does the week of January 18 still feel right for the review?','',
+    'Thanks again, and good luck with the openings.','',
+    'Best,','[CSM name]'
+  ].join('\n');
+
+  /* ---------- step 1: transcript ---------- */
+  $('tx').innerHTML = T.map(function(l, i){
+    return '<div class="tl"><span class="n">L'+(i+1)+'</span><span class="s '+(l[0]==='CSM'?'csm':'')+'">'+esc(l[0])+'</span><span>'+esc(l[1])+'</span></div>';
+  }).join('');
+
+  /* ---------- step 2: record ---------- */
+  function chips(arr){
+    return arr.map(function(n){return '<button type="button" class="src" data-l="'+n+'" aria-expanded="false" title="Show transcript line '+n+'">L'+n+'</button>'}).join('');
+  }
+  $('sum').textContent = SUMMARY;
+  $('decs').innerHTML = DECISIONS.map(function(d){return '<li class="it" data-host><span>'+esc(d.t)+'</span>'+chips(d.src)+'<div class="srcq" hidden></div></li>'}).join('');
+  $('acts').querySelector('tbody').innerHTML = ACTIONS.map(function(a, i){
+    return '<tr data-host><td data-l="Item"><textarea rows="2" aria-label="Action item '+(i+1)+'">'+esc(a.item)+'</textarea></td>'+
+      '<td data-l="Owner"><input type="text" aria-label="Owner for item '+(i+1)+'" value="'+esc(a.owner)+'"></td>'+
+      '<td data-l="Due date"><textarea rows="2" aria-label="Due date for item '+(i+1)+'">'+esc(a.due)+'</textarea></td>'+
+      '<td data-l="Source" class="srccell">'+chips(a.src)+'</td></tr><tr class="srcrow" hidden><td colspan="4"><div class="srcq" hidden></div></td></tr>';
+  }).join('');
+  $('risks').innerHTML = RISKS.map(function(r){
+    return '<li class="it" data-host><div class="risk"><span class="tagx '+r.k+'">'+(r.k==='r'?'RISK':'OPEN')+'</span><span>'+r.t+chips(r.src)+'<div class="srcq" hidden></div></span></div></li>';
+  }).join('');
+  document.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('.src') : null;
+    if(!b) return;
+    var host = b.closest('[data-host]'), isRow = host.tagName === 'TR', q = isRow ? host.nextElementSibling.querySelector('.srcq') : host.querySelector('.srcq'), n = +b.dataset.l;
+    var sync = function(){if(isRow) host.nextElementSibling.hidden = q.hidden};
+    var was = b.getAttribute('aria-expanded') === 'true';
+    host.querySelectorAll('.src').forEach(function(x){x.setAttribute('aria-expanded','false')});
+    if(was){q.hidden = true; sync(); return;}
+    b.setAttribute('aria-expanded','true');
+    q.innerHTML = '<b>L'+n+' &middot; '+esc(T[n-1][0])+':</b> '+esc(T[n-1][1]); q.hidden = false; sync();
+  });
+
+  /* ---------- step 3: email ---------- */
+  $('subj').value = SUBJECT; $('body').value = EMAIL;
+  function copyText(t){
+    if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+    return new Promise(function(res, rej){
+      var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      try{document.execCommand('copy') ? res() : rej()}catch(err){rej(err)}
+      ta.remove();
+    });
+  }
+  $('btnCopy').addEventListener('click', function(){
+    var b = this, orig = 'Copy email';
+    copyText('Subject: '+$('subj').value+'\n\n'+$('body').value).then(function(){b.textContent = 'Copied'}, function(){b.textContent = 'Copy failed: select the text and copy it'});
+    setTimeout(function(){b.textContent = orig}, 2500);
+  });
+
+  /* ---------- paste path: deliberately simple extraction ---------- */
+  var COMMIT = /(\bI'll\b|\bI’ll\b|\bI will\b|\bwe'll\b|\bwe’ll\b|\bwe will\b|\blet's\b|\blet’s\b|\bplease (send|share|review|confirm)\b|\bcan you\b|\bneed to\b|\baction item\b|\bfollow up\b|\bby (monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|eod|end of (the )?(day|week|month)))/i;
+  var DATEP = /\b((by|on|before|until)\s+(the\s+)?(\d{1,2}(st|nd|rd|th)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|next week|end of (the )?(day|week|month|quarter)|[A-Z][a-z]+ \d{1,2}(st|nd|rd|th)?))/i;
+  $('btnPaste').addEventListener('click', function(){
+    var out = $('simpleOut'), txt = $('pasteIn').value.trim();
+    out.hidden = false;
+    if(!txt){out.innerHTML = '<div class="warn">Paste some text first.</div>'; return;}
+    var lines = txt.split(/\r?\n/).map(function(s){return s.trim()}).filter(Boolean), speakers = {}, rows = [];
+    lines.forEach(function(l, i){
+      var m = /^([A-Za-z][\w .'’-]{0,30}):\s*(.*)$/.exec(l), spk = m ? m[1] : 'Unknown', body = m ? m[2] : l;
+      speakers[spk] = true;
+      if(COMMIT.test(body)){var d = DATEP.exec(body); rows.push({spk:spk, body:body, due:d ? d[1] : 'Not detected', n:i+1})}
+    });
+    var html = '<div class="warn"><b>Simplified demo extraction.</b> The production version uses a model; run the sample for the full output. This version only matches commitment phrases like “I’ll”, “we will”, and “by Friday”.</div>'+
+      '<p style="margin-bottom:8px"><b>'+lines.length+'</b> lines &middot; speakers: <b>'+esc(Object.keys(speakers).join(', '))+'</b></p>';
+    if(!rows.length) html += '<p>No commitment language found.</p>';
+    else html += '<table><thead><tr><th>Candidate action item</th><th>Said by</th><th>Date phrase</th><th>Line</th></tr></thead><tbody>'+
+      rows.map(function(r){return '<tr><td>'+esc(r.body)+'</td><td>'+esc(r.spk)+'</td><td>'+esc(r.due)+'</td><td>L'+r.n+'</td></tr>'}).join('')+'</tbody></table>';
+    out.innerHTML = html;
+  });
+
+  /* ---------- gated accordion + rail ---------- */
+  var secs = Array.prototype.slice.call(document.querySelectorAll('section.beat'));
+  var N = secs.length, complete = secs.map(function(){return false}), dots = [];
+  var NAMES = ['Transcript','Record','Email','Production'];
+  var LOCK = ['', 'Locked: run the converter first', 'Locked: review the record first', 'Locked: finish the follow-up first'];
+  secs.forEach(function(s, i){
+    var h2 = s.querySelector('h2'), title = h2.textContent; h2.remove();
+    var pin = document.createElement('div'); pin.className = 'pin';
+    Array.prototype.slice.call(s.childNodes).forEach(function(k){pin.appendChild(k)});
+    var inner = document.createElement('div'); inner.className = 'pinner'; inner.appendChild(pin);
+    var body = document.createElement('div'); body.className = 'pbody'; body.id = 'pb'+i; body.appendChild(inner);
+    var h = document.createElement('h2'); h.className = 'ph';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'phb'; b.setAttribute('aria-controls', body.id);
+    b.innerHTML = '<span class="pnum" aria-hidden="true"><span>'+(i+1)+'</span></span><span class="ptitle"></span><span class="pstat"></span><span class="chev" aria-hidden="true"></span>';
+    b.querySelector('.ptitle').textContent = title;
+    h.appendChild(b); s.classList.add('panel'); s.appendChild(h); s.appendChild(body); s._b = b;
+    b.addEventListener('click', function(){togglePanel(i)});
+  });
+  secs.forEach(function(s, i){
+    var d = document.createElement('button'); d.type = 'button'; d.className = 'dot';
+    d.style.top = (i/(N-1)*100)+'%'; d.setAttribute('data-label', (i+1)+'. '+NAMES[i]); d.setAttribute('aria-label', 'Step '+(i+1)+': '+NAMES[i]);
+    d.addEventListener('click', function(){openPanel(i, true)});
+    $('rail').appendChild(d); dots.push(d);
+  });
+  function unlocked(i){return i === 0 || complete[i-1]}
+  function openIndex(){for(var i=0;i<N;i++){if(secs[i].classList.contains('open')) return i} return -1}
+  function railFill(){
+    var f = complete.indexOf(false), p;
+    if(f === -1) p = 1;
+    else {
+      var frac = 0, s = secs[f];
+      if(s.classList.contains('open')){
+        var r = s.getBoundingClientRect();
+        frac = Math.min(1, Math.max(0, -r.top / Math.max(r.height - window.innerHeight*0.5, 1)));
+      }
+      p = (f + 0.85*frac)/(N-1);
+    }
+    $('fill').style.height = (Math.min(1,p)*100)+'%';
+  }
+  function render(){
+    var oi = openIndex(), cur = oi >= 0 ? oi : Math.max(0, complete.indexOf(false));
+    secs.forEach(function(s, i){
+      var lk = !unlocked(i), op = s.classList.contains('open');
+      s.classList.toggle('locked', lk); s.classList.toggle('complete', complete[i]);
+      s._b.setAttribute('aria-expanded', op ? 'true' : 'false'); s._b.setAttribute('aria-disabled', lk ? 'true' : 'false');
+      var pb = $('pb'+i); if(op) pb.removeAttribute('inert'); else pb.setAttribute('inert','');
+      s.querySelector('.pstat').textContent = lk ? LOCK[i] : (complete[i] ? (op ? 'Complete' : 'Complete · expand to review') : (op ? 'In progress' : 'Ready'));
+      var d = dots[i]; d.classList.toggle('done', complete[i]); d.classList.toggle('lock', lk); d.classList.toggle('cur', i === cur);
+    });
+    railFill();
+  }
+  var LOAD = {
+    2: ['Reading the record…','Drafting the recap…','Writing next steps with owners and dates…'],
+    3: ['Mapping the workflow…','Preparing the production view…']
+  };
+  var loaded = {}, blocksStarted = false;
+  function startLoad(i){
+    if(!LOAD[i] || loaded[i]) return;
+    loaded[i] = true;
+    var s = secs[i], pin = s.querySelector('.pin'), msgs = LOAD[i], k = 0;
+    var ld = document.createElement('div'); ld.className = 'loader'; ld.setAttribute('role','status');
+    ld.innerHTML = '<div class="lh"><span class="spin"></span><span class="msg"></span></div><div class="sk tall"></div><div class="sk"></div><div class="sk s2"></div><div class="sk s3"></div>';
+    ld.querySelector('.msg').textContent = msgs[0];
+    pin.insertBefore(ld, pin.firstChild); s.classList.add('loading');
+    var t = setInterval(function(){
+      k++;
+      if(k >= msgs.length){clearInterval(t); ld.remove(); s.classList.remove('loading'); pin.classList.add('reveal'); railFill();}
+      else ld.querySelector('.msg').textContent = msgs[k];
+    }, STEP_MS);
+  }
+  function openPanel(i, scroll){
+    if(!unlocked(i)) return;
+    secs.forEach(function(s, j){s.classList.toggle('open', j === i)});
+    if(i === N-1) complete[i] = true;
+    if(i === 1 && !blocksStarted){blocksStarted = true; $('blocks').classList.add('go')}
+    render(); startLoad(i);
+    if(scroll) setTimeout(function(){secs[i].scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block:'start'})}, reduce ? 0 : 430);
+  }
+  function togglePanel(i){
+    if(!unlocked(i)) return;
+    if(secs[i].classList.contains('open')){secs[i].classList.remove('open'); render();}
+    else openPanel(i, true);
+  }
+  function setComplete(i){if(!complete[i]){complete[i] = true; render();}}
+
+  $('btnRun').addEventListener('click', function(){
+    var b = this, st = $('stRun'), msg = st.querySelector('.msg'), msgs = ['Reading the transcript…','Extracting decisions…','Assigning owners…','Resolving dates against the call date…'], i = 0;
+    b.disabled = true; st.hidden = false; msg.textContent = msgs[0];
+    var t = setInterval(function(){
+      i++;
+      if(i >= msgs.length){
+        clearInterval(t); st.hidden = true; b.classList.add('done'); b.textContent = 'Converter complete';
+        setComplete(0); openPanel(1, true);
+      } else msg.textContent = msgs[i];
+    }, STEP_MS);
+  });
+  $('go2').addEventListener('click', function(){setComplete(1); openPanel(2, true)});
+  $('go3').addEventListener('click', function(){setComplete(2); openPanel(3, true)});
+
+  var tick = false;
+  function onScroll(){if(tick) return; tick = true; requestAnimationFrame(function(){tick = false; railFill()})}
+  window.addEventListener('scroll', onScroll, {passive:true});
+  window.addEventListener('resize', onScroll);
+  openPanel(0, false);
+})();
+</script>
+</body>
+</html>
